@@ -1,6 +1,6 @@
 # HUIYE · 主站
 
-宋沅鸿（Songyuanhong / Banana）的个人主站，采用「主站索引 + 项目子站」结构。
+Banana的个人主站，采用「主站索引 + 项目子站」结构。
 
 - 线上：<https://www.huiye-biotech.com> · <https://songyuanhong-nnn.github.io/HuiYE/>
 - 子站：`/batterylink/`（BatteryLink）· `/huiye/`（辉晔生物）
