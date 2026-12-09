@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BatteryLink — 跨设备电量 · 拓扑 · 远程控制</title>
+<meta name="description" content="BatteryLink：在任意一台 Android 设备上查看所有设备的电量、连接拓扑并远程控制。BLE 广播优先，局域网/热点兜底。">
+<link rel="icon" href="assets/banner.jpg">
+<style>
+  :root{
+    --ink:#06100F; --ink2:#0B1918; --line:rgba(255,255,255,.09);
+    --teal:#2BC0AE; --deep:#0E7C74; --gold:#FFC53D;
+    --txt:#E9F4F2; --muted:#8FA8A4;
+    --serif:"Times New Roman",Times,serif;
+    --sans:"Microsoft YaHei","微软雅黑",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--ink);color:var(--txt);font-family:var(--sans);line-height:1.7;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}
+  ::selection{background:var(--teal);color:#04211F}
+  .wrap{max-width:1140px;margin:0 auto;padding:0 24px}
+
+  nav{position:fixed;inset:0 0 auto 0;z-index:50;backdrop-filter:blur(16px);
+      background:rgba(6,16,15,.76);border-bottom:1px solid var(--line)}
+  .nav-in{max-width:1140px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:14px}
+  .back{font-size:12.5px;color:var(--muted);border:1px solid var(--line);padding:6px 12px;border-radius:999px}
+  .back:hover{color:var(--teal);border-color:rgba(43,192,174,.5)}
+  .brand{display:flex;align-items:center;gap:9px;margin-left:4px}
+  .brand b{font-family:var(--serif);font-size:19px;letter-spacing:.3px}
+  .ver{font-size:10px;color:#04211F;background:var(--gold);border-radius:999px;padding:2px 8px;font-weight:700}
+  .nav-right{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:13px;color:var(--muted)}
+  .nav-right a:hover{color:var(--teal)}
+  .lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .lang button{background:transparent;border:0;color:var(--muted);font-size:11px;padding:5px 9px;cursor:pointer;font-family:var(--sans)}
+  .lang button.on{background:var(--teal);color:#04211F;font-weight:700}
+  .dl{border:1px solid rgba(255,197,61,.5);color:var(--gold);padding:6px 13px;border-radius:999px;font-size:12px}
+  .dl:hover{background:rgba(255,197,61,.14)}
+
+  /* HERO */
+  .hero{position:relative;padding:150px 0 84px;overflow:hidden}
+  .hero .bg{position:absolute;inset:0;background:url('assets/hero-bg.jpg') right center/cover no-repeat;opacity:.62}
+  .hero .veil{position:absolute;inset:0;background:
+      linear-gradient(180deg,rgba(6,16,15,.55) 0%,rgba(6,16,15,.82) 55%,var(--ink) 100%),
+      linear-gradient(90deg,rgba(6,16,15,.96) 0%,rgba(6,16,15,.72) 42%,rgba(6,16,15,.18) 78%)}
+  .hero-in{position:relative;z-index:2}
+  .kicker{font-family:var(--serif);letter-spacing:.3em;font-size:11px;color:var(--teal);text-transform:uppercase}
+  h1{font-family:var(--serif);font-size:clamp(44px,7vw,82px);line-height:1.03;margin:16px 0 12px;letter-spacing:-1px}
+  .tagline{font-size:17px;color:#C4D8D4;max-width:640px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+  .chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:#B8CCC9;background:rgba(255,255,255,.04)}
+  .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+  .btn{padding:12px 22px;border-radius:12px;font-size:14px;font-weight:600;transition:.25s;display:inline-flex;align-items:center;gap:8px}
+  .btn-main{background:linear-gradient(135deg,var(--teal),#1B9E90);color:#04211F;box-shadow:0 14px 34px rgba(43,192,174,.25)}
+  .btn-main:hover{transform:translateY(-2px)}
+  .btn-gold{background:var(--gold);color:#231A00}
+  .btn-gold:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(255,197,61,.22)}
+  .btn-ghost{border:1px solid var(--line);color:var(--txt)}
+  .btn-ghost:hover{border-color:rgba(43,192,174,.5);color:var(--teal)}
+
+  /* 数字条 */
+  .nums{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+        border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:52px}
+  .num{background:rgba(11,25,24,.9);padding:18px 20px}
+  .num b{display:block;font-family:var(--serif);font-size:26px}
+  .num span{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+  section{padding:78px 0}
+  .sec-head{margin-bottom:34px}
+  .sec-head h2{font-family:var(--serif);font-size:clamp(26px,3.6vw,38px);letter-spacing:-.4px}
+  .sec-head p{color:var(--muted);font-size:13.5px;margin-top:6px}
+
+  .feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));gap:14px}
+  .feat{border:1px solid var(--line);border-radius:16px;padding:18px;background:rgba(255,255,255,.03);transition:.28s}
+  .feat:hover{border-color:rgba(43,192,174,.4);transform:translateY(-3px);background:rgba(43,192,174,.06)}
+  .feat .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(43,192,174,.14);color:var(--teal);font-size:15px;margin-bottom:10px}
+  .feat h3{font-size:15px;margin-bottom:4px}
+  .feat p{font-size:12.8px;color:var(--muted)}
+
+  /* 截图 */
+  .shots{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .shot{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0B1918;transition:.28s}
+  .shot:hover{transform:translateY(-3px);border-color:rgba(43,192,174,.45)}
+  .shot img{width:100%;display:block}
+  .shot span{display:block;font-size:11px;color:var(--muted);padding:7px 10px;text-align:center}
+
+  /* 双栏 */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .panel{border:1px solid var(--line);border-radius:18px;padding:22px;background:rgba(11,25,24,.72)}
+  .panel h3{font-family:var(--serif);font-size:17px;margin-bottom:10px}
+  .steps{counter-reset:s;list-style:none}
+  .steps li{position:relative;padding-left:34px;margin-bottom:12px;font-size:13.5px;color:#C2D6D2}
+  .steps li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;
+    background:rgba(43,192,174,.16);color:var(--teal);font-size:11px;display:grid;place-items:center;font-weight:700}
+  code{font-family:Consolas,"SF Mono",monospace;font-size:12px;background:rgba(255,255,255,.06);padding:1px 6px;border-radius:5px;color:#9FE8DE}
+  pre{background:#081413;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;margin:10px 0}
+  pre code{background:none;padding:0;color:#A9D8D2;font-size:12px;line-height:1.6}
+
+  /* 语言 */
+  .langs{display:flex;flex-wrap:wrap;gap:8px}
+  .langs a{border:1px solid var(--line);border-radius:999px;padding:6px 13px;font-size:12.5px;color:#BACFCC}
+  .langs a:hover{border-color:var(--teal);color:var(--teal)}
+
+  /* 限制 */
+  .limits{display:grid;gap:10px}
+  .lim{display:flex;gap:10px;font-size:13px;color:#C2D6D2;border-left:2px solid rgba(255,197,61,.5);padding:4px 0 4px 12px}
+  .lim b{color:var(--gold);font-weight:600;flex:none;min-width:104px}
+
+  footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--muted);font-size:12.5px}
+  .foot-in{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
+  .foot-in a:hover{color:var(--teal)}
+  .made{font-family:var(--serif);color:var(--gold);letter-spacing:.06em}
+
+  .reveal{animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion: reduce){.reveal{animation:none}}
+  .reveal.on{opacity:1;transform:none}
+
+  @media(max-width:900px){
+    .shots{grid-template-columns:repeat(2,1fr)}
+    .two{grid-template-columns:1fr}
+    .nums{grid-template-columns:repeat(2,1fr)}
+    .nav-right a:not(.dl){display:none}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-in">
+    <a class="back" href="../" data-i18n="nav.back">← 主站</a>
+    <div class="brand"><b>BatteryLink</b><span class="ver">v2.2.0</span></div>
+    <div class="nav-right">
+      <div class="lang"><button class="on" data-lang="zh">中</button><button data-lang="en">EN</button></div>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="dl" href="https://github.com/Songyuanhong-nnn/BatteryLink/releases/latest" target="_blank" rel="noopener" data-i18n="nav.dl">下载 APK</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="bg"></div><div class="veil"></div>
+  <div class="wrap hero-in">
+    <div class="kicker reveal">Android · BLE + LAN · Made by Banana</div>
+    <h1 class="reveal">一块屏幕上<br>看清所有设备的电</h1>
+    <p class="tagline reveal" data-i18n="hero.tag">
+      在任意一台 Android 设备上，实时查看其他设备的电量、充电状态与连接关系；
+      蓝牙广播直读、局域网自动兜底、中继设备分层显示，并支持远程控制与自动化规则。
+    </p>
+    <div class="meta reveal">
+      <span class="chip">Android 8.0+</span>
+      <span class="chip">Kotlin · Compose</span>
+      <span class="chip" data-i18n="chip.size">安装包 1.6 MB</span>
+      <span class="chip">BLE 0xFB00 / UDP 9876</span>
+      <span class="chip" data-i18n="chip.open">MIT 开源</span>
+    </div>
+    <div class="cta reveal">
+      <a class="btn btn-gold" href="https://github.com/Songyuanhong-nnn/BatteryLink/releases/latest" target="_blank" rel="noopener" data-i18n="cta.dl">下载最新 APK</a>
+      <a class="btn btn-main" href="https://github.com/Songyuanhong-nnn/BatteryLink" target="_blank" rel="noopener">GitHub 仓库</a>
+      <a class="btn btn-ghost" href="#install" data-i18n="cta.install">安装步骤</a>
+    </div>
+
+    <div class="nums reveal">
+      <div class="num"><b>10 B</b><span data-i18n="n.adv">广播帧</span></div>
+      <div class="num"><b>30 s</b><span data-i18n="n.hb">默认心跳</span></div>
+      <div class="num"><b>3</b><span data-i18n="n.hop">拓扑层级</span></div>
+      <div class="num"><b>9</b><span data-i18n="n.lang">文档语言</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <h2 data-i18n="s1">它解决什么问题</h2>
+      <p data-i18n="s1n">不是再做一个"电池小组件"，而是把设备之间的连接关系画出来。</p>
+    </div>
+    <div class="feats">
+      <div class="feat reveal"><div class="ico">◉</div><h3 data-i18n="f1">本机一眼可见</h3><p data-i18n="f1d">本机卡片渐变高亮并置顶，直连与间接设备分组排列，不会看混。</p></div>
+      <div class="feat reveal"><div class="ico">⚡</div><h3 data-i18n="f2">广播直读电量</h3><p data-i18n="f2d">电量编进 10 字节 BLE 广播帧，查看端无需建立连接即可刷新，最省电。</p></div>
+      <div class="feat reveal"><div class="ico">⇄</div><h3 data-i18n="f3">局域网兜底</h3><p data-i18n="f3d">蓝牙不可用时走同一 Wi-Fi 或手机热点，UDP 心跳互通，状态变化立即上报。</p></div>
+      <div class="feat reveal"><div class="ico">⌘</div><h3 data-i18n="f4">远程控制</h3><p data-i18n="f4d">已授权设备可远程刷新、开 WiFi/蓝牙面板、手电筒、震动、调音量，甚至关闭对端程序。</p></div>
+      <div class="feat reveal"><div class="ico">▤</div><h3 data-i18n="f5">程序块</h3><p data-i18n="f5d">电量低于阈值、上线/离线、开始充电、每日定时 → 自动执行动作。</p></div>
+      <div class="feat reveal"><div class="ico">◎</div><h3 data-i18n="f6">中继可见</h3><p data-i18n="f6d">平板连的手表会以"经平板接入"出现，只同步基础信息，不冒充直连。</p></div>
+      <div class="feat reveal"><div class="ico">↻</div><h3 data-i18n="f7">应用内更新</h3><p data-i18n="f7d">启动后静默检查 GitHub Release，发现新版本可直接下载并调起安装。</p></div>
+      <div class="feat reveal"><div class="ico">☾</div><h3 data-i18n="f8">省电与定时</h3><p data-i18n="f8d">心跳 5–600 秒可调，扫描间歇进行，支持每天定时开启/关闭监听。</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="shots">
+  <div class="wrap">
+    <div class="sec-head reveal"><h2 data-i18n="s2">界面</h2><p data-i18n="s2n">实机截图（Android 16 模拟器，深色模式）。</p></div>
+    <div class="shots">
+      <a class="shot reveal" href="assets/home.jpg" target="_blank"><img src="assets/home.jpg" alt="设备主页"><span data-i18n="sh1">设备主页 · 拓扑</span></a>
+      <a class="shot reveal" href="assets/settings.jpg" target="_blank"><img src="assets/settings.jpg" alt="设置"><span data-i18n="sh2">设置 · 更新与定时</span></a>
+      <a class="shot reveal" href="assets/rules.jpg" target="_blank"><img src="assets/rules.jpg" alt="程序块"><span data-i18n="sh3">程序块 · 规则</span></a>
+      <a class="shot reveal" href="assets/splash.jpg" target="_blank"><img src="assets/splash.jpg" alt="启动"><span data-i18n="sh4">启动动画</span></a>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="sec-head reveal"><h2 data-i18n="s3">安装与配对</h2><p data-i18n="s3n">两台及以上设备才能互看。</p></div>
+    <div class="two">
+      <div class="panel reveal">
+        <h3 data-i18n="i.t">安装</h3>
+        <ol class="steps">
+          <li data-i18n="i1">从 GitHub Releases 下载 <code>BatteryLink-v2.2.0.apk</code>，或在旧版本内「设置 → 在线更新」直接升级。</li>
+          <li data-i18n="i2">允许「安装未知应用」，完成安装。</li>
+          <li data-i18n="i3">首次启动授予蓝牙、附近设备与通知权限，并开启蓝牙。</li>
+          <li data-i18n="i4">两台设备都打开 BatteryLink，保持前台服务运行。</li>
+        </ol>
+      </div>
+      <div class="panel reveal">
+        <h3 data-i18n="i.p">配对与控制</h3>
+        <ol class="steps">
+          <li data-i18n="p1">对端出现在列表后，点开详情 →「配对并授权控制」。</li>
+          <li data-i18n="p2">被匹配设备会弹出确认框，需本人点「同意」才会建立信任。</li>
+          <li data-i18n="p3">授权后可远程刷新、开面板、手电筒、震动、调音量、关闭对端程序。</li>
+          <li data-i18n="p4">拒绝或超时不会建立信任，未授权指令一律被丢弃并回传原因。</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head reveal"><h2 data-i18n="s4">通信与更新</h2><p data-i18n="s4n">两条通道，同一套设备身份。</p></div>
+    <div class="two">
+      <div class="panel reveal">
+        <h3>BLE · 广播 + GATT</h3>
+<pre><code>'B'(0x42) | ver | type | battery | charging | ps | nodeHash(4)
+GATT 0xFB00: FB01 META / FB02 STATUS / FB03 CONTROL / FB04 EVENT
+LAN  : UDP 9876  announce / query / cmd / reply  (JSON, magic=BLNK)</code></pre>
+        <p style="font-size:12.8px;color:var(--muted)" data-i18n="how.n">
+          nodeHash = CRC32(设备号)，用于识别蓝牙与局域网上的同一台设备；同一型号的两台手机不会被误合并。
+        </p>
+      </div>
+      <div class="panel reveal">
+        <h3 data-i18n="up.t">应用内更新链路</h3>
+<pre><code>GET https://api.github.com/repos/Songyuanhong-nnn/BatteryLink/releases/latest
+  → tag_name 与 versionName 语义化比较
+  → 取 assets 中首个 .apk
+  → 下载到应用私有目录（带进度）
+  → FileProvider 授权 → 系统安装器覆盖安装</code></pre>
+        <p style="font-size:12.8px;color:var(--muted)" data-i18n="up.n">
+          每 24 小时静默检查一次，也可在设置页手动检查；覆盖安装要求签名一致。
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="langs">
+  <div class="wrap">
+    <div class="sec-head reveal"><h2 data-i18n="s5">多语言文档</h2><p data-i18n="s5n">仓库为每种语言提供独立 README，本站中英双语。</p></div>
+    <div class="langs reveal">
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/blob/main/README.md" target="_blank">简体中文</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/blob/main/README.en.md" target="_blank">English</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/blob/main/README.ja.md" target="_blank">日本語</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/blob/main/README.ko.md" target="_blank">한국어</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/blob/main/docs/i18n/de.md" target="_blank">Deutsch</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/blob/main/docs/i18n/fr.md" target="_blank">Français</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/blob/main/docs/i18n/es.md" target="_blank">Español</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/blob/main/docs/i18n/pt.md" target="_blank">Português</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/blob/main/docs/i18n/ru.md" target="_blank">Русский</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/blob/main/docs/i18n/ar.md" target="_blank">العربية</a>
+    </div>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="wrap">
+    <div class="sec-head reveal"><h2 data-i18n="s6">边界说明</h2><p data-i18n="s6n">平台限制如实标注，不假装能做的事。</p></div>
+    <div class="limits reveal">
+      <div class="lim"><b data-i18n="l1k">Wi-Fi 开关</b><span data-i18n="l1">Android 10 起第三方应用无法直接开关 Wi-Fi，只能打开系统面板。</span></div>
+      <div class="lim"><b data-i18n="l2k">蓝牙开关</b><span data-i18n="l2">Android 13 起普通应用无法开关蓝牙，同样改为打开设置页。</span></div>
+      <div class="lim"><b data-i18n="l3k">后台拉起</b><span data-i18n="l3">后台启动界面受系统限制，失败时降级为高优先级通知。</span></div>
+      <div class="lim"><b data-i18n="l4k">手环</b><span data-i18n="l4">小米手环等穿戴设备无第三方运行环境、协议需厂商鉴权，无法直接读取电量；仅能经中继显示上级上报的摘要。</span></div>
+      <div class="lim"><b data-i18n="l5k">鸿蒙 NEXT</b><span data-i18n="l5">不兼容 Android APK，只能作为局域网上报方。</span></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot-in">
+    <div>BatteryLink v2.2.0 · <span class="made">Made by Banana</span> · MIT License</div>
+    <div style="display:flex;gap:16px">
+      <a href="../">主站</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/Songyuanhong-nnn/BatteryLink/releases/latest" target="_blank" rel="noopener">Releases</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+
+
+
+const D={
+ "nav.back":["← 主站","← Main site"],
+ "nav.dl":["下载 APK","Download APK"],
+ "hero.tag":["在任意一台 Android 设备上，实时查看其他设备的电量、充电状态与连接关系；蓝牙广播直读、局域网自动兜底、中继设备分层显示，并支持远程控制与自动化规则。",
+             "See every device's battery, charging state and connection topology from any Android phone or tablet. Battery is read straight from BLE advertisements, LAN is the fallback, relayed devices are layered, and remote control plus automation rules are built in."],
+ "chip.size":["安装包 1.6 MB","APK 1.6 MB"],
+ "chip.open":["MIT 开源","MIT licensed"],
+ "cta.dl":["下载最新 APK","Download latest APK"],
+ "cta.install":["安装步骤","How to install"],
+ "n.adv":["广播帧","Advertisement"],
+ "n.hb":["默认心跳","Heartbeat"],
+ "n.hop":["拓扑层级","Topology hops"],
+ "n.lang":["文档语言","Doc languages"],
+ "s1":["它解决什么问题","What it solves"],
+ "s1n":["不是再做一个“电池小组件”，而是把设备之间的连接关系画出来。","Not another battery widget — a live map of how your devices connect."],
+ "f1":["本机一眼可见","You, always visible"],
+ "f1d":["本机卡片渐变高亮并置顶，直连与间接设备分组排列，不会看混。","Your own device is pinned on top with a gradient highlight; direct and relayed devices are grouped apart."],
+ "f2":["广播直读电量","Battery from the advertisement"],
+ "f2d":["电量编进 10 字节 BLE 广播帧，查看端无需建立连接即可刷新，最省电。","Battery is packed into a 10-byte BLE advertisement, so no connection is needed to refresh."],
+ "f3":["局域网兜底","LAN fallback"],
+ "f3d":["蓝牙不可用时走同一 Wi-Fi 或手机热点，UDP 心跳互通，状态变化立即上报。","When BLE is unavailable, same Wi-Fi or phone hotspot works via UDP heartbeats with instant change reports."],
+ "f4":["远程控制","Remote control"],
+ "f4d":["已授权设备可远程刷新、开 WiFi/蓝牙面板、手电筒、震动、调音量，甚至关闭对端程序。","Authorized peers can be refreshed, have their Wi-Fi/Bluetooth panels opened, torch toggled, vibrated, volume adjusted, or even quit."],
+ "f5":["程序块","Rule blocks"],
+ "f5d":["电量低于阈值、上线/离线、开始充电、每日定时 → 自动执行动作。","Battery below threshold / online / offline / charging started / daily time → run an action."],
+ "f6":["中继可见","Relay aware"],
+ "f6d":["平板连的手表会以“经平板接入”出现，只同步基础信息，不冒充直连。","A watch paired to your tablet shows as “via Tablet” with basic info only."],
+ "f7":["应用内更新","In-app updates"],
+ "f7d":["启动后静默检查 GitHub Release，发现新版本可直接下载并调起安装。","Checks GitHub Releases silently and can download and launch the installer."],
+ "f8":["省电与定时","Power & schedule"],
+ "f8d":["心跳 5–600 秒可调，扫描间歇进行，支持每天定时开启/关闭监听。","Heartbeat 5–600 s, duty-cycled scanning, daily start/stop schedule."],
+ "s2":["界面","Screens"],"s2n":["实机截图（Android 16 模拟器，深色模式）。","Real screenshots (Android 16 emulator, dark theme)."],
+ "sh1":["设备主页 · 拓扑","Devices · topology"],"sh2":["设置 · 更新与定时","Settings · update"],"sh3":["程序块 · 规则","Rules"],"sh4":["启动动画","Splash"],
+ "s3":["安装与配对","Install & pair"],"s3n":["两台及以上设备才能互看。","You need two or more devices."],
+ "i.t":["安装","Install"],
+ "i1":["从 GitHub Releases 下载 BatteryLink-v2.2.0.apk，或在旧版本内「设置 → 在线更新」直接升级。","Download BatteryLink-v2.2.0.apk from Releases, or upgrade in-app via Settings → Update."],
+ "i2":["允许「安装未知应用」，完成安装。","Allow “install unknown apps”, then install."],
+ "i3":["首次启动授予蓝牙、附近设备与通知权限，并开启蓝牙。","Grant Bluetooth, nearby-devices and notification permissions, turn Bluetooth on."],
+ "i4":["两台设备都打开 BatteryLink，保持前台服务运行。","Open BatteryLink on both devices and keep the foreground service running."],
+ "i.p":["配对与控制","Pairing & control"],
+ "p1":["对端出现在列表后，点开详情 →「配对并授权控制」。","Open the peer's detail sheet → “Pair and authorize control”."],
+ "p2":["被匹配设备会弹出确认框，需本人点「同意」才会建立信任。","The target device shows a confirmation dialog — trust is only established after the owner accepts."],
+ "p3":["授权后可远程刷新、开面板、手电筒、震动、调音量、关闭对端程序。","Once authorized: refresh, open panels, torch, vibrate, volume, remote quit."],
+ "p4":["拒绝或超时不会建立信任，未授权指令一律被丢弃并回传原因。","Reject or timeout means no trust; unauthorized commands are dropped with a reason."],
+ "s4":["通信与更新","Protocol & updates"],"s4n":["两条通道，同一套设备身份。","Two transports, one device identity."],
+ "how.n":["nodeHash = CRC32(设备号)，用于识别蓝牙与局域网上的同一台设备；同一型号的两台手机不会被误合并。","nodeHash = CRC32(nodeId) links the same device across BLE and LAN; two identical models are never merged."],
+ "up.t":["应用内更新链路","Update pipeline"],
+ "up.n":["每 24 小时静默检查一次，也可在设置页手动检查；覆盖安装要求签名一致。","Silent check every 24 h, plus a manual check; in-place upgrade requires matching signatures."],
+ "s5":["多语言文档","Multilingual docs"],"s5n":["仓库为每种语言提供独立 README，本站中英双语。","Each language has its own README; this site is bilingual."],
+ "s6":["边界说明","Limitations"],"s6n":["平台限制如实标注，不假装能做的事。","Platform limits stated as they are."],
+ "l1k":["Wi-Fi 开关","Wi-Fi toggle"],"l1":["Android 10 起第三方应用无法直接开关 Wi-Fi，只能打开系统面板。","Since Android 10 apps cannot toggle Wi-Fi directly; the system panel is opened instead."],
+ "l2k":["蓝牙开关","BT toggle"],"l2":["Android 13 起普通应用无法开关蓝牙，同样改为打开设置页。","Since Android 13 apps cannot toggle Bluetooth either."],
+ "l3k":["后台拉起","Background UI"],"l3":["后台启动界面受系统限制，失败时降级为高优先级通知。","Background activity starts are restricted; falls back to a high-priority notification."],
+ "l4k":["手环","Bands"],"l4":["小米手环等穿戴设备无第三方运行环境、协议需厂商鉴权，无法直接读取电量；仅能经中继显示上级上报的摘要。","Wearables like Mi Band cannot run third-party apps and need vendor auth keys, so battery cannot be read directly; only relayed summaries from the parent device."],
+ "l5k":["鸿蒙 NEXT","HarmonyOS NEXT"],"l5":["不兼容 Android APK，只能作为局域网上报方。","Does not run Android APKs; can only report over LAN."]
+};
+const nodes=[...document.querySelectorAll('[data-i18n]')];
+function apply(l){
+  document.documentElement.lang=l==='zh'?'zh-CN':'en';
+  nodes.forEach(n=>{const k=n.dataset.i18n,v=D[k];if(v)n.innerHTML=v[l==='zh'?0:1]});
+  document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang===l));
+  try{localStorage.setItem('bl-lang',l)}catch(e){}
+}
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>apply(b.dataset.lang));
+try{const s=localStorage.getItem('bl-lang');if(s&&s!=='zh')apply(s)}catch(e){}
+</script>
+</body>
+</html>
