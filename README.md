@@ -3,7 +3,7 @@
 Banana 的个人主站，采用「主站索引 + 项目子站」结构。
 
 - 线上：<https://www.huiye-biotech.com> · <https://songyuanhong-nnn.github.io/HuiYE/>
-- 子站：`/batterylink/`（BatteryLink）· `/huiye/`（辉晔生物）
+- 子站：`/batterylink/`（BatteryLink）· `/huiye/`（辉晔生物）· `/gilbert-obfuscator/`（Gilbert Obfuscator）
 
 ---
 
@@ -17,6 +17,10 @@ HuiYE/
 │   └── assets/           封面、hero 背景、四张实机截图
 ├── huiye/
 │   └── index.html        辉晔生物子站（原首页迁入）
+├── gilbert-obfuscator/
+│   ├── index.html        Gilbert Obfuscator 子站（内嵌在线运行）
+│   ├── app.html          工具本体（单文件，无依赖）
+│   └── assets/           banner.svg · cover.svg
 ├── logo.png              共用 Logo
 ├── hero_video.mp4        辉晔子站首屏视频
 ├── p_exterior.webp       辉晔产品图
